@@ -1,4 +1,4 @@
-#![feature(split_array)]
+
 
 use std::{
     hash::{BuildHasher, Hasher},
@@ -41,8 +41,8 @@ pub struct Sha1Hasher {
 impl Hasher for Sha1Hasher {
     fn finish(&self) -> u64 {
         let result = self.state.clone().finalize();
-        let (&result, _) = result.0.split_array_ref::<8>();
-        u64::from_le_bytes(result)
+        let bytes: [u8; 8] = result.0[..8].try_into().unwrap();
+        u64::from_le_bytes(bytes)
     }
 
     fn write(&mut self, bytes: &[u8]) {

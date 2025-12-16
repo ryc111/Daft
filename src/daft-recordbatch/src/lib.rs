@@ -1,4 +1,4 @@
-#![feature(iterator_try_collect)]
+
 
 use std::{
     collections::{HashMap, HashSet},
@@ -1305,7 +1305,7 @@ impl RecordBatch {
         let result_series: Vec<_> = exprs
             .iter()
             .map(|e| self.eval_expression(e))
-            .try_collect()?;
+            .collect::<DaftResult<Vec<_>>>()?;
 
         self.process_eval_results(exprs, result_series)
     }
@@ -1318,7 +1318,7 @@ impl RecordBatch {
         let result_series: Vec<_> = exprs
             .iter()
             .map(|e| self.eval_expression_with_metrics(e, metrics))
-            .try_collect()?;
+            .collect::<DaftResult<Vec<_>>>()?;
 
         self.process_eval_results(exprs, result_series)
     }
@@ -1460,7 +1460,7 @@ impl RecordBatch {
                 }
             })
             .map(|expr| BoundExpr::try_new(expr, &self.schema))
-            .try_collect()?;
+            .collect::<DaftResult<Vec<_>>>()?;
         self.eval_expression_list(&exprs)
     }
 

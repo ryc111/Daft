@@ -8,6 +8,7 @@ from daft.daft import (
     S3Config,
     S3Credentials,
     TosConfig,
+    OSSConfig,
     UnityConfig,
     HuggingFaceConfig,
 )
@@ -43,6 +44,7 @@ __all__ = [
     "S3Config",
     "S3Credentials",
     "TosConfig",
+    "OSSConfig",
     "UnityConfig",
     "_range",
     "from_glob_path",

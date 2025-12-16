@@ -191,6 +191,7 @@ impl IOConfig {
         hf=None,
         disable_suffix_range=None,
         tos=None,
+        oss=None,
     ))]
     #[allow(clippy::too_many_arguments)]
     pub fn new(
@@ -202,6 +203,7 @@ impl IOConfig {
         hf: Option<HuggingFaceConfig>,
         disable_suffix_range: Option<bool>,
         tos: Option<TosConfig>,
+        oss: Option<OSSConfig>,
     ) -> Self {
         Self {
             config: config::IOConfig {
@@ -213,6 +215,7 @@ impl IOConfig {
                 hf: hf.unwrap_or_default().config,
                 disable_suffix_range: disable_suffix_range.unwrap_or_default(),
                 tos: tos.unwrap_or_default().config,
+                oss: oss.unwrap_or_default().config,
             },
         }
     }
@@ -228,6 +231,7 @@ impl IOConfig {
         hf=None,
         disable_suffix_range=None,
         tos=None,
+        oss=None,
     ))]
     #[allow(clippy::too_many_arguments)]
     pub fn replace(
@@ -240,6 +244,7 @@ impl IOConfig {
         hf: Option<HuggingFaceConfig>,
         disable_suffix_range: Option<bool>,
         tos: Option<TosConfig>,
+        oss: Option<OSSConfig>,
     ) -> Self {
         Self {
             config: config::IOConfig {
@@ -266,6 +271,9 @@ impl IOConfig {
                 tos: tos
                     .map(|tos| tos.config)
                     .unwrap_or_else(|| self.config.tos.clone()),
+                oss: oss
+                    .map(|oss| oss.config)
+                    .unwrap_or_else(|| self.config.oss.clone()),
             },
         }
     }
@@ -324,6 +332,13 @@ impl IOConfig {
     pub fn tos(&self) -> PyResult<TosConfig> {
         Ok(TosConfig {
             config: self.config.tos.clone(),
+        })
+    }
+
+    #[getter]
+    pub fn oss(&self) -> PyResult<OSSConfig> {
+        Ok(OSSConfig {
+            config: self.config.oss.clone(),
         })
     }
 
@@ -429,6 +444,7 @@ impl S3Config {
                 multipart_max_concurrency: multipart_max_concurrency
                     .unwrap_or(def.multipart_max_concurrency),
                 custom_retry_msgs: custom_retry_msgs.unwrap_or(def.custom_retry_msgs),
+                disable_imds: false,
             },
         })
     }
@@ -526,6 +542,7 @@ impl S3Config {
                     .unwrap_or(self.config.multipart_max_concurrency),
                 custom_retry_msgs: custom_retry_msgs
                     .unwrap_or_else(|| self.config.custom_retry_msgs.clone()),
+                disable_imds: self.config.disable_imds,
             },
         })
     }
@@ -1501,6 +1518,176 @@ impl TosConfig {
     }
 }
 
+#[derive(Clone, Default, Serialize, Deserialize)]
+#[pyclass(module = "daft.daft")]
+pub struct OSSConfig {
+    pub config: crate::OSSConfig,
+}
+
+#[pymethods]
+impl OSSConfig {
+    #[allow(clippy::too_many_arguments)]
+    #[new]
+    #[pyo3(signature = (
+        region=None,
+        endpoint_url=None,
+        key_id=None,
+        session_token=None,
+        access_key=None,
+        retry_initial_backoff_ms=None,
+        connect_timeout_ms=None,
+        read_timeout_ms=None,
+        num_tries=None,
+        retry_mode=None,
+        anonymous=None,
+        use_ssl=None,
+        verify_ssl=None,
+        check_hostname_ssl=None,
+        requester_pays=None,
+        force_virtual_addressing=None,
+        profile_name=None,
+    ))]
+    pub fn new(
+        region: Option<String>,
+        endpoint_url: Option<String>,
+        key_id: Option<String>,
+        session_token: Option<String>,
+        access_key: Option<String>,
+        retry_initial_backoff_ms: Option<u64>,
+        connect_timeout_ms: Option<u64>,
+        read_timeout_ms: Option<u64>,
+        num_tries: Option<u32>,
+        retry_mode: Option<String>,
+        anonymous: Option<bool>,
+        use_ssl: Option<bool>,
+        verify_ssl: Option<bool>,
+        check_hostname_ssl: Option<bool>,
+        requester_pays: Option<bool>,
+        force_virtual_addressing: Option<bool>,
+        profile_name: Option<String>,
+    ) -> Self {
+        let def = crate::OSSConfig::default();
+        Self {
+            config: crate::OSSConfig {
+                region: region.or(def.region),
+                endpoint_url: endpoint_url.or(def.endpoint_url),
+                key_id: key_id.or(def.key_id),
+                session_token: session_token.map(std::convert::Into::into).or(def.session_token),
+                access_key: access_key.map(std::convert::Into::into).or(def.access_key),
+                retry_initial_backoff_ms: retry_initial_backoff_ms.unwrap_or(def.retry_initial_backoff_ms),
+                connect_timeout_ms: connect_timeout_ms.unwrap_or(def.connect_timeout_ms),
+                read_timeout_ms: read_timeout_ms.unwrap_or(def.read_timeout_ms),
+                num_tries: num_tries.unwrap_or(def.num_tries),
+                retry_mode: retry_mode.or(def.retry_mode),
+                anonymous: anonymous.unwrap_or(def.anonymous),
+                use_ssl: use_ssl.unwrap_or(def.use_ssl),
+                verify_ssl: verify_ssl.unwrap_or(def.verify_ssl),
+                check_hostname_ssl: check_hostname_ssl.unwrap_or(def.check_hostname_ssl),
+                requester_pays: requester_pays.unwrap_or(def.requester_pays),
+                force_virtual_addressing: force_virtual_addressing.unwrap_or(def.force_virtual_addressing),
+                profile_name: profile_name.or(def.profile_name),
+            },
+        }
+    }
+
+    pub fn __repr__(&self) -> PyResult<String> {
+        Ok(format!("{}", self.config))
+    }
+
+    #[getter]
+    pub fn region(&self) -> Option<String> {
+        self.config.region.clone()
+    }
+
+    #[getter]
+    pub fn endpoint_url(&self) -> Option<String> {
+        self.config.endpoint_url.clone()
+    }
+
+    #[getter]
+    pub fn key_id(&self) -> Option<String> {
+        self.config.key_id.clone()
+    }
+
+    #[getter]
+    pub fn session_token(&self) -> Option<String> {
+        self.config
+            .session_token
+            .as_ref()
+            .map(|s: &crate::ObfuscatedString| s.as_string())
+            .cloned()
+    }
+
+    #[getter]
+    pub fn access_key(&self) -> Option<String> {
+        self.config
+            .access_key
+            .as_ref()
+            .map(|s: &crate::ObfuscatedString| s.as_string())
+            .cloned()
+    }
+
+    #[getter]
+    pub fn retry_initial_backoff_ms(&self) -> u64 {
+        self.config.retry_initial_backoff_ms
+    }
+
+    #[getter]
+    pub fn connect_timeout_ms(&self) -> u64 {
+        self.config.connect_timeout_ms
+    }
+
+    #[getter]
+    pub fn read_timeout_ms(&self) -> u64 {
+        self.config.read_timeout_ms
+    }
+
+    #[getter]
+    pub fn num_tries(&self) -> u32 {
+        self.config.num_tries
+    }
+
+    #[getter]
+    pub fn retry_mode(&self) -> Option<String> {
+        self.config.retry_mode.clone()
+    }
+
+    #[getter]
+    pub fn anonymous(&self) -> bool {
+        self.config.anonymous
+    }
+
+    #[getter]
+    pub fn use_ssl(&self) -> bool {
+        self.config.use_ssl
+    }
+
+    #[getter]
+    pub fn verify_ssl(&self) -> bool {
+        self.config.verify_ssl
+    }
+
+    #[getter]
+    pub fn check_hostname_ssl(&self) -> bool {
+        self.config.check_hostname_ssl
+    }
+
+    #[getter]
+    pub fn requester_pays(&self) -> bool {
+        self.config.requester_pays
+    }
+
+    #[getter]
+    pub fn force_virtual_addressing(&self) -> bool {
+        self.config.force_virtual_addressing
+    }
+
+    #[getter]
+    pub fn profile_name(&self) -> Option<String> {
+        self.config.profile_name.clone()
+    }
+}
+
 impl_bincode_py_state_serialization!(IOConfig);
 impl_bincode_py_state_serialization!(S3Config);
 impl_bincode_py_state_serialization!(S3Credentials);
@@ -1510,6 +1697,7 @@ impl_bincode_py_state_serialization!(HTTPConfig);
 impl_bincode_py_state_serialization!(UnityConfig);
 impl_bincode_py_state_serialization!(HuggingFaceConfig);
 impl_bincode_py_state_serialization!(TosConfig);
+impl_bincode_py_state_serialization!(OSSConfig);
 
 pub fn register_modules(parent: &Bound<PyModule>) -> PyResult<()> {
     parent.add_class::<AzureConfig>()?;
@@ -1520,6 +1708,7 @@ pub fn register_modules(parent: &Bound<PyModule>) -> PyResult<()> {
     parent.add_class::<TosConfig>()?;
     parent.add_class::<UnityConfig>()?;
     parent.add_class::<HuggingFaceConfig>()?;
+    parent.add_class::<OSSConfig>()?;
     parent.add_class::<IOConfig>()?;
     Ok(())
 }

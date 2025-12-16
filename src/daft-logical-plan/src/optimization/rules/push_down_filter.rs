@@ -85,7 +85,7 @@ impl PushDownFilter {
                     SourceInfo::GlobScan(_) => return Ok(Transformed::no(plan)),
                     // Do not pushdown if Source node already has a limit
                     SourceInfo::Physical(external_info)
-                        if let Some(_) = external_info.pushdowns.limit =>
+                        if external_info.pushdowns.limit.is_some() =>
                     {
                         return Ok(Transformed::no(plan));
                     }

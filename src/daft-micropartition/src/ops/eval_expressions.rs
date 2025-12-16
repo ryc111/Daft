@@ -26,7 +26,7 @@ impl MicroPartition {
             .record_batches()
             .iter()
             .map(|table| table.eval_expression_list(exprs))
-            .try_collect()?;
+            .collect::<DaftResult<Vec<_>>>()?;
 
         let eval_stats = self
             .statistics

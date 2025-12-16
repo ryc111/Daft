@@ -15,7 +15,7 @@ if TYPE_CHECKING:
 
 def _convert_iceberg_file_io_properties_to_io_config(props: dict[str, Any]) -> Optional[IOConfig]:
     """Property keys defined here: https://github.com/apache/iceberg-python/blob/main/pyiceberg/io/__init__.py."""
-    from daft.io import AzureConfig, GCSConfig, IOConfig, S3Config
+    from daft.io import AzureConfig, GCSConfig, IOConfig, OSSConfig, S3Config
 
     any_props_set = False
 
@@ -26,6 +26,10 @@ def _convert_iceberg_file_io_properties_to_io_config(props: dict[str, Any]) -> O
                 any_props_set = True
                 return property_value
         return None
+
+    def get_first_property_value_to_lowercase_bool(*property_names: str) -> Optional[bool]:
+        value = get_first_property_value(*property_names)
+        return str(value).lower() == "true" if value is not None else None
 
     io_config = IOConfig(
         s3=S3Config(
@@ -46,6 +50,20 @@ def _convert_iceberg_file_io_properties_to_io_config(props: dict[str, Any]) -> O
         gcs=GCSConfig(
             project_id=get_first_property_value("gcs.project-id"),
             token=get_first_property_value("gcs.oauth2.token"),
+        ),
+        oss=OSSConfig(
+            endpoint_url=get_first_property_value("oss.endpoint", "s3.endpoint"),
+            region=get_first_property_value("oss.region", "s3.region", "client.region"),
+            key_id=get_first_property_value("oss.access-key-id", "s3.access-key-id", "client.access-key-id"),
+            access_key=get_first_property_value(
+                "oss.secret-access-key", "s3.secret-access-key", "client.secret-access-key"
+            ),
+            session_token=get_first_property_value(
+                "oss.session-token", "s3.session-token", "client.session-token"
+            ),
+            force_virtual_addressing=get_first_property_value_to_lowercase_bool(
+                "oss.force-virtual-addressing", "s3.force-virtual-addressing"
+            ),
         ),
     )
 

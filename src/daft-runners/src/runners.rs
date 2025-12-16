@@ -262,17 +262,26 @@ pub(crate) fn get_runner_config_from_env() -> PyResult<RunnerConfig> {
 /// The global runner used to execute queries.
 /// It is never possible to set more than once.
 pub(crate) static DAFT_RUNNER: OnceLock<Arc<Runner>> = OnceLock::new();
+static RUNNER_INIT_MUTEX: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 /// Retrieves the runner.
 ///
 /// WARNING: This will set the runner if it has not yet been set.
 pub fn get_or_create_runner() -> DaftResult<Arc<Runner>> {
-    DAFT_RUNNER
-        .get_or_try_init(|| {
-            let runner_cfg = get_runner_config_from_env()?;
-            let runner = runner_cfg.create_runner()?;
+    if let Some(runner) = DAFT_RUNNER.get() {
+        return Ok(runner.clone());
+    }
 
-            Ok(Arc::new(runner))
-        })
-        .cloned()
+    let _guard = RUNNER_INIT_MUTEX.lock().unwrap();
+
+    if let Some(runner) = DAFT_RUNNER.get() {
+        return Ok(runner.clone());
+    }
+
+    let runner_cfg = get_runner_config_from_env()?;
+    let runner = runner_cfg.create_runner()?;
+    let runner = Arc::new(runner);
+
+    let _ = DAFT_RUNNER.set(runner.clone());
+    Ok(runner)
 }

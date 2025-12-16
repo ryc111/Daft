@@ -1,4 +1,4 @@
-#![feature(if_let_guard)]
+
 mod azure_blob;
 mod counting_reader;
 mod google_cloud;
@@ -36,7 +36,7 @@ pub mod utils;
 use std::{borrow::Cow, collections::HashMap, hash::Hash, sync::Arc};
 
 use common_error::{DaftError, DaftResult};
-pub use common_io_config::{AzureConfig, GCSConfig, HTTPConfig, IOConfig, S3Config, TosConfig};
+pub use common_io_config::{AzureConfig, GCSConfig, HTTPConfig, IOConfig, OSSConfig, S3Config, TosConfig};
 use futures::{FutureExt, stream::BoxStream};
 use object_io::StreamingRetryParams;
 pub use object_io::{FileMetadata, FileType, GetResult, ObjectSource};
@@ -250,6 +250,10 @@ impl IOClient {
             SourceType::S3 => {
                 S3LikeSource::get_client(&self.config.s3).await? as Arc<dyn ObjectSource>
             }
+            SourceType::OSS => {
+                let s3_config = self.config.oss.to_s3_config();
+                S3LikeSource::get_client(&s3_config).await? as Arc<dyn ObjectSource>
+            }
             SourceType::AzureBlob => {
                 AzureBlobSource::get_client(&self.config.azure, &path).await?
                     as Arc<dyn ObjectSource>
@@ -424,6 +428,7 @@ pub enum SourceType {
     HF,
     Unity,
     Tos,
+    OSS,
 }
 
 impl std::fmt::Display for SourceType {
@@ -437,6 +442,7 @@ impl std::fmt::Display for SourceType {
             Self::HF => write!(f, "hf"),
             Self::Unity => write!(f, "UnityCatalog"),
             Self::Tos => write!(f, "tos"),
+            Self::OSS => write!(f, "oss"),
         }
     }
 }
@@ -514,6 +520,7 @@ pub fn parse_url(input: &str) -> Result<(SourceType, Cow<'_, str>)> {
         "gcs" | "gs" => Ok((SourceType::GCS, fixed_input)),
         "hf" => Ok((SourceType::HF, fixed_input)),
         "tos" => Ok((SourceType::Tos, fixed_input)),
+        "oss" => Ok((SourceType::OSS, fixed_input)),
         "vol+dbfs" | "dbfs" => Ok((SourceType::Unity, fixed_input)),
         #[cfg(target_env = "msvc")]
         _ if scheme.len() == 1 && ("a" <= scheme.as_str() && (scheme.as_str() <= "z")) => {

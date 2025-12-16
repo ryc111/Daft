@@ -3,7 +3,7 @@ use std::fmt::{Display, Formatter};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    AzureConfig, GCSConfig, HTTPConfig, S3Config, huggingface::HuggingFaceConfig, tos::TosConfig,
+    AzureConfig, GCSConfig, HTTPConfig, OSSConfig, S3Config, huggingface::HuggingFaceConfig, tos::TosConfig,
     unity::UnityConfig,
 };
 #[derive(Clone, Default, Debug, Serialize, Deserialize, PartialEq, Eq, Hash)]
@@ -17,6 +17,7 @@ pub struct IOConfig {
     /// disable suffix range requests, please use range with offset
     pub disable_suffix_range: bool,
     pub tos: TosConfig,
+    pub oss: OSSConfig,
 }
 
 impl IOConfig {
@@ -55,6 +56,10 @@ impl IOConfig {
             "TOS config = {{ {} }}",
             self.tos.multiline_display().join(", ")
         ));
+        res.push(format!(
+            "OSS config = {{ {} }}",
+            self.oss.multiline_display().join(", ")
+        ));
         res
     }
 }
@@ -70,8 +75,9 @@ impl Display for IOConfig {
 {}
 {}
 {}
+{}
 ",
-            self.s3, self.azure, self.gcs, self.tos, self.http, self.unity
+            self.s3, self.azure, self.gcs, self.tos, self.http, self.unity, self.oss
         )
     }
 }

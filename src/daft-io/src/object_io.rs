@@ -94,30 +94,34 @@ impl GetResult {
                             super::Error::SocketError { .. }
                             | super::Error::UnableToReadBytes { .. }
                             | super::Error::UnableToOpenFile { .. },
-                        ) if let Some(rp) = &retry_params => {
-                            let jitter = rand::thread_rng()
-                                .gen_range(0..((1 << (attempt - 1)) * JITTER_MS))
-                                as u64;
-                            let jitter = jitter.min(MAX_BACKOFF_MS);
+                        ) => {
+                            if let Some(rp) = &retry_params {
+                                let jitter = rand::thread_rng()
+                                    .gen_range(0..((1 << (attempt - 1)) * JITTER_MS))
+                                    as u64;
+                                let jitter = jitter.min(MAX_BACKOFF_MS);
 
-                            log::warn!(
-                                "Received Socket Error when streaming bytes! Attempt {attempt} out of {NUM_TRIES} tries. Trying again in {jitter}ms\nDetails\n{}",
-                                result.err().unwrap()
-                            );
-                            tokio::time::sleep(Duration::from_millis(jitter)).await;
+                                log::warn!(
+                                    "Received Socket Error when streaming bytes! Attempt {attempt} out of {NUM_TRIES} tries. Trying again in {jitter}ms\nDetails\n{}",
+                                    result.err().unwrap()
+                                );
+                                tokio::time::sleep(Duration::from_millis(jitter)).await;
 
-                            get_result = rp
-                                .source
-                                .get(
-                                    &rp.input,
-                                    rp.range.clone().map(GetRange::from),
-                                    rp.io_stats.clone(),
-                                )
-                                .await?;
-                            if let Self::Stream(stream, size, permit, _) = get_result {
-                                result = collect_bytes(stream, size, permit).await;
+                                get_result = rp
+                                    .source
+                                    .get(
+                                        &rp.input,
+                                        rp.range.clone().map(GetRange::from),
+                                        rp.io_stats.clone(),
+                                    )
+                                    .await?;
+                                if let Self::Stream(stream, size, permit, _) = get_result {
+                                    result = collect_bytes(stream, size, permit).await;
+                                } else {
+                                    unreachable!("Retrying a stream should always be a stream");
+                                }
                             } else {
-                                unreachable!("Retrying a stream should always be a stream");
+                                break;
                             }
                         }
                         _ => break,

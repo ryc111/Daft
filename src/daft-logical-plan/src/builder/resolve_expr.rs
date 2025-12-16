@@ -180,48 +180,50 @@ fn resolve_list_evals(expr: ExprRef) -> DaftResult<ExprRef> {
 
     expr.transform_down(|e| {
         let expr_ref = e.as_ref();
-        if let Expr::ScalarFn(ScalarFn::Builtin(sf)) = expr_ref
-            && eval_functions.contains(&sf.func.type_id())
-        {
-            // the `list` type should always be the first element
-            let inputs = sf.inputs.clone();
-            let list_col = inputs.first().ok_or_else(|| {
-                DaftError::ValueError("list should have at least one element".to_string())
-            })?;
+        if let Expr::ScalarFn(ScalarFn::Builtin(sf)) = expr_ref {
+            if eval_functions.contains(&sf.func.type_id()) {
+                // the `list` type should always be the first element
+                let inputs = sf.inputs.clone();
+                let list_col = inputs.first().ok_or_else(|| {
+                    DaftError::ValueError("list should have at least one element".to_string())
+                })?;
 
-            let exploded = list_col.clone().explode()?;
+                let exploded = list_col.clone().explode()?;
 
-            let mut new_inputs = Vec::with_capacity(inputs.len());
-            new_inputs.push(FunctionArg::Unnamed(list_col.clone()));
+                let mut new_inputs = Vec::with_capacity(inputs.len());
+                new_inputs.push(FunctionArg::Unnamed(list_col.clone()));
 
-            for input in inputs.iter().skip(1) {
-                ensure!(
-                   !matches!(input.inner().as_ref(), Expr::Column(..)),
-                   ValueError: "unexpected column reference"
+                for input in inputs.iter().skip(1) {
+                    ensure!(
+                        !matches!(input.inner().as_ref(), Expr::Column(..)),
+                        ValueError: "unexpected column reference"
 
-                );
+                    );
 
-                let replaced = match input {
-                    daft_dsl::functions::FunctionArg::Named { name, arg } => {
-                        daft_dsl::functions::FunctionArg::Named {
-                            name: name.clone(),
-                            arg: replace_element_with_column_ref(arg.clone(), exploded.clone())?,
+                    let replaced = match input {
+                        daft_dsl::functions::FunctionArg::Named { name, arg } => {
+                            daft_dsl::functions::FunctionArg::Named {
+                                name: name.clone(),
+                                arg: replace_element_with_column_ref(arg.clone(), exploded.clone())?,
+                            }
                         }
-                    }
-                    daft_dsl::functions::FunctionArg::Unnamed(arg) => {
-                        daft_dsl::functions::FunctionArg::Unnamed(replace_element_with_column_ref(
-                            arg.clone(),
-                            exploded.clone(),
-                        )?)
-                    }
+                        daft_dsl::functions::FunctionArg::Unnamed(arg) => {
+                            daft_dsl::functions::FunctionArg::Unnamed(replace_element_with_column_ref(
+                                arg.clone(),
+                                exploded.clone(),
+                            )?)
+                        }
+                    };
+                    new_inputs.push(replaced);
+                }
+                let sf = BuiltinScalarFn {
+                    func: sf.func.clone(),
+                    inputs: FunctionArgs::new_unchecked(new_inputs),
                 };
-                new_inputs.push(replaced);
+                Ok(Transformed::yes(sf.into()))
+            } else {
+                Ok(Transformed::no(e.clone()))
             }
-            let sf = BuiltinScalarFn {
-                func: sf.func.clone(),
-                inputs: FunctionArgs::new_unchecked(new_inputs),
-            };
-            Ok(Transformed::yes(sf.into()))
         } else {
             Ok(Transformed::no(e.clone()))
         }

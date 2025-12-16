@@ -517,6 +517,7 @@ pub(crate) fn expr_to_iocfg(expr: &ExprRef) -> SQLPlannerResult<IOConfig> {
                 multipart_max_concurrency: multipart_max_concurrency
                     .unwrap_or(default.multipart_max_concurrency),
                 custom_retry_msgs: custom_retry_msgs.unwrap_or(default.custom_retry_msgs),
+                disable_imds: default.disable_imds,
             };
 
             Ok(IOConfig {

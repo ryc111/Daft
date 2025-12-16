@@ -488,6 +488,11 @@ async fn build_s3_conf(config: &S3Config) -> super::Result<s3::Config> {
         return Err(super::Error::InvalidArgument {
             msg: "Must provide both access_key and key_id when building S3-Like Client".to_string(),
         });
+    } else if config.disable_imds {
+        log::warn!("No credentials found and IMDS is disabled. Falling back to Anonymous credentials.");
+        Some(SharedCredentialsProvider::new(Credentials::from_keys(
+            "", "", None,
+        )))
     } else {
         let mut provider_builder =
             aws_config::default_provider::credentials::DefaultCredentialsChain::builder();
