@@ -1,4 +1,4 @@
-#![feature(once_cell_try)]
+
 
 #[cfg(feature = "python")]
 use pyo3::prelude::*;

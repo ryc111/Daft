@@ -41,6 +41,7 @@ pub struct S3Config {
     pub multipart_size: u64,
     pub multipart_max_concurrency: u32,
     pub custom_retry_msgs: Vec<String>,
+    pub disable_imds: bool,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -198,6 +199,7 @@ impl S3Config {
                 self.custom_retry_msgs
             ));
         }
+        res.push(format!("Disable IMDS = {}", self.disable_imds));
         res
     }
 }
@@ -230,6 +232,7 @@ impl Default for S3Config {
             multipart_size: 8 * 1024 * 1024, // 8MB
             multipart_max_concurrency: 100,
             custom_retry_msgs: vec![],
+            disable_imds: false,
         }
     }
 }
@@ -260,7 +263,8 @@ impl Display for S3Config {
     force_virtual_addressing: {}
     multipart_size: {:?}
     multipart_max_concurrency: {:?}
-    custom_retry_msgs: {:?}",
+    custom_retry_msgs: {:?}
+    disable_imds: {}", 
             self.region_name,
             self.endpoint_url,
             self.key_id,
@@ -282,7 +286,8 @@ impl Display for S3Config {
             self.force_virtual_addressing,
             self.multipart_size,
             self.multipart_max_concurrency,
-            self.custom_retry_msgs
+            self.custom_retry_msgs,
+            self.disable_imds
         )?;
         Ok(())
     }

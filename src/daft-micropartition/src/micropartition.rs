@@ -290,11 +290,14 @@ pub fn read_csv_into_micropartition(
             .context(DaftCoreComputeSnafu)?;
 
             // Union all schemas and cast all tables to the same schema
-            let unioned_schema = tables
-                .iter()
-                .map(|tbl| tbl.schema.clone())
-                .try_reduce(|s1, s2| s1.non_distinct_union(s2.as_ref()).map(Arc::new))?
-                .unwrap();
+            // Union all schemas and cast all tables to the same schema
+            let mut schema_iter = tables.iter().map(|tbl| tbl.schema.clone());
+            let unioned_schema = match schema_iter.next() {
+                Some(first) => schema_iter.try_fold(first, |s1, s2| {
+                    s1.non_distinct_union(s2.as_ref()).map(Arc::new)
+                })?,
+                None => unreachable!("Tables cannot be empty"),
+            };
             let tables = tables
                 .into_iter()
                 .map(|tbl| {
@@ -342,11 +345,14 @@ pub fn read_json_into_micropartition(
             .context(DaftCoreComputeSnafu)?;
 
             // Union all schemas and cast all tables to the same schema
-            let unioned_schema = tables
-                .iter()
-                .map(|tbl| tbl.schema.clone())
-                .try_reduce(|s1, s2| s1.non_distinct_union(s2.as_ref()).map(Arc::new))?
-                .unwrap();
+            // Union all schemas and cast all tables to the same schema
+            let mut schema_iter = tables.iter().map(|tbl| tbl.schema.clone());
+            let unioned_schema = match schema_iter.next() {
+                Some(first) => schema_iter.try_fold(first, |s1, s2| {
+                    s1.non_distinct_union(s2.as_ref()).map(Arc::new)
+                })?,
+                None => unreachable!("Tables cannot be empty"),
+            };
             let tables = tables
                 .into_iter()
                 .map(|tbl| {
@@ -555,11 +561,11 @@ fn read_parquet_into_loaded_micropartition<T: AsRef<str>>(
     let full_daft_schema = if let Some(catalog_provided_schema) = catalog_provided_schema {
         catalog_provided_schema
     } else {
-        let unioned_schema = all_tables
-            .iter()
-            .map(|t| t.schema.clone())
-            .try_reduce(|l, r| l.non_distinct_union(&r).map(Arc::new))?;
-        unioned_schema.expect("we need at least 1 schema")
+        let mut schema_iter = all_tables.iter().map(|t| t.schema.clone());
+        match schema_iter.next() {
+            Some(first) => schema_iter.try_fold(first, |l, r| l.non_distinct_union(&r).map(Arc::new))?,
+            None => return Err(DaftError::ValueError("we need at least 1 schema".to_string())),
+        }
     };
 
     let pruned_daft_schema = prune_fields_from_schema(full_daft_schema, columns.as_deref())?;

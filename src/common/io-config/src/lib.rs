@@ -6,6 +6,7 @@ mod config;
 mod gcs;
 mod http;
 mod huggingface;
+mod oss;
 mod s3;
 mod tos;
 mod unity;
@@ -24,6 +25,7 @@ pub use crate::{
     gcs::GCSConfig,
     http::HTTPConfig,
     huggingface::HuggingFaceConfig,
+    oss::OSSConfig,
     s3::{S3Config, S3Credentials},
     tos::TosConfig,
     unity::UnityConfig,

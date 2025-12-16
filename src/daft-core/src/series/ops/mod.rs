@@ -40,11 +40,9 @@ pub mod utf8;
 pub mod zip;
 
 pub fn cast_series_to_supertype(series: &[&Series]) -> DaftResult<Vec<Series>> {
-    let supertype = series
-        .iter()
-        .map(|s| s.data_type().clone())
-        .try_reduce(|l, r| try_get_supertype(&l, &r))?
-        .unwrap();
+    let mut iter = series.iter().map(|s| s.data_type().clone());
+    let first = iter.next().unwrap();
+    let supertype = iter.try_fold(first, |l, r| try_get_supertype(&l, &r))?;
 
     series.iter().map(|s| s.cast(&supertype)).collect()
 }

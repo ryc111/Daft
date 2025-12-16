@@ -242,6 +242,37 @@ def _infer_filesystem(
         return resolved_path, resolved_filesystem, expiry
 
     ###
+    # OSS
+    ###
+    elif protocol == "oss":
+        translated_kwargs = {}
+        if io_config is not None and io_config.oss is not None:
+            oss_config = io_config.oss
+            _set_if_not_none(translated_kwargs, "endpoint_override", oss_config.endpoint_url)
+            _set_if_not_none(translated_kwargs, "access_key", oss_config.key_id)
+            _set_if_not_none(translated_kwargs, "secret_key", oss_config.access_key)
+            _set_if_not_none(translated_kwargs, "session_token", oss_config.session_token)
+            
+            region = oss_config.region
+            if region and region.startswith("oss-"):
+                region = region[4:]
+            _set_if_not_none(translated_kwargs, "region", region)
+            
+            _set_if_not_none(translated_kwargs, "anonymous", oss_config.anonymous)
+            _set_if_not_none(translated_kwargs, "force_virtual_addressing", oss_config.force_virtual_addressing)
+            if oss_config.num_tries is not None:
+                try:
+                    from pyarrow.fs import AwsStandardS3RetryStrategy
+
+                    translated_kwargs["retry_strategy"] = AwsStandardS3RetryStrategy(max_attempts=oss_config.num_tries)
+                except ImportError:
+                    pass  # Config does not exist in pyarrow 7.0.0
+
+        resolved_filesystem = pafs.S3FileSystem(**translated_kwargs)
+        resolved_path = resolved_filesystem.normalize_path(_unwrap_protocol(path))
+        return resolved_path, resolved_filesystem, expiry
+
+    ###
     # Local
     ###
     elif protocol == "file":

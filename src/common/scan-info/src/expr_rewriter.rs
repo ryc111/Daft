@@ -293,12 +293,24 @@ pub fn rewrite_predicate_for_partitioning(
                 Ok(Transformed::no(expr))
             }
 
-            Expr::IsNull(expr) if let Some(pfield) = get_pfield_for_col(expr) => Ok(
-                Transformed::yes(Expr::IsNull(resolved_col(pfield.field.name.as_str())).arced()),
-            ),
-            Expr::NotNull(expr) if let Some(pfield) = get_pfield_for_col(expr) => Ok(
-                Transformed::yes(Expr::NotNull(resolved_col(pfield.field.name.as_str())).arced()),
-            ),
+            Expr::IsNull(child) => {
+                if let Some(pfield) = get_pfield_for_col(child) {
+                    Ok(Transformed::yes(
+                        Expr::IsNull(resolved_col(pfield.field.name.as_str())).arced(),
+                    ))
+                } else {
+                    Ok(Transformed::no(expr))
+                }
+            }
+            Expr::NotNull(child) => {
+                if let Some(pfield) = get_pfield_for_col(child) {
+                    Ok(Transformed::yes(
+                        Expr::NotNull(resolved_col(pfield.field.name.as_str())).arced(),
+                    ))
+                } else {
+                    Ok(Transformed::no(expr))
+                }
+            }
             _ => Ok(Transformed::no(expr)),
         }
     })?;
